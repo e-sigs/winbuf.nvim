@@ -152,23 +152,29 @@ end
 
 function M.setup()
   local group = api.nvim_create_augroup("WinBufTracker", { clear = true })
+  local function track(ev)
+    if M._suppress_tracking then
+      return
+    end
+    if api.nvim_buf_is_valid(ev.buf) and vim.b[ev.buf].winbuf_workspace and not M.empty(ev.buf) then
+      vim.bo[ev.buf].buflisted = true
+      vim.b[ev.buf].winbuf_workspace = nil
+    end
+    M.add_buf_to_win(api.nvim_get_current_win(), api.nvim_get_current_buf())
+    M.refresh()
+  end
   api.nvim_create_autocmd(
-    { "BufEnter", "WinEnter", "BufWinEnter", "TextChanged", "TextChangedI", "BufModifiedSet", "BufFilePost" },
+    { "BufEnter", "WinEnter", "BufWinEnter", "TextChanged", "TextChangedI", "BufFilePost" },
     {
       group = group,
-      callback = function(ev)
-        if M._suppress_tracking then
-          return
-        end
-        if api.nvim_buf_is_valid(ev.buf) and vim.b[ev.buf].winbuf_workspace and not M.empty(ev.buf) then
-          vim.bo[ev.buf].buflisted = true
-          vim.b[ev.buf].winbuf_workspace = nil
-        end
-        M.add_buf_to_win(api.nvim_get_current_win(), api.nvim_get_current_buf())
-        M.refresh()
-      end,
+      callback = track,
     }
   )
+  if vim.fn.exists("##BufModifiedSet") == 1 then
+    api.nvim_create_autocmd("BufModifiedSet", { group = group, callback = track })
+  else
+    api.nvim_create_autocmd("OptionSet", { group = group, pattern = "modified", callback = track })
+  end
   api.nvim_create_autocmd({ "BufDelete", "BufWipeout" }, {
     group = group,
     callback = function(ev)
