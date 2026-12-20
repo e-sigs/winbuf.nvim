@@ -100,8 +100,10 @@ function M.setup()
     end,
   })
 
-  api.nvim_create_autocmd("BufModifiedSet", {
+  local modified_event = vim.fn.exists("##BufModifiedSet") == 1 and "BufModifiedSet" or "OptionSet"
+  api.nvim_create_autocmd(modified_event, {
     group = group,
+    pattern = modified_event == "OptionSet" and "modified" or nil,
     callback = schedule_refresh,
   })
 
